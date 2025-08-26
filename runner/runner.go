@@ -799,6 +799,7 @@ func (r *Runner) RunEnumeration() {
 		}()
 
 		var plainFile, jsonFile, csvFile, indexFile, indexScreenshotFile *os.File
+		var jsonExporter *JSONExporter
 
 		if r.options.Output != "" && r.options.OutputAll {
 			plainFile = openOrCreateFile(r.options.Resume, r.options.Output)
@@ -1187,6 +1188,32 @@ func (r *Runner) RunEnumeration() {
 				//nolint:errcheck // this method needs a small refactor to reduce complexity
 				if jsonFile != nil {
 					jsonFile.WriteString(row + "\n")
+				}
+			}
+
+			if r.options.JSONExport != "" {
+				if jsonExporter == nil {
+					exportOptions := &JSONExportOptions{
+						File: r.options.JSONExport,
+					}
+
+					var err error
+					jsonExporter, err = NewJSONExporter(exportOptions)
+					if err != nil {
+						gologger.Error().Msgf("Failed to create JSON exporter: %s", err)
+					} else {
+						defer func() {
+							if closeErr := jsonExporter.Close(); closeErr != nil {
+								gologger.Error().Msgf("Failed to close JSON exporter: %s", closeErr)
+							}
+						}()
+					}
+				}
+
+				if jsonExporter != nil {
+					if err := jsonExporter.Export(&resp); err != nil {
+						gologger.Error().Msgf("Failed to export JSON result: %s", err)
+					}
 				}
 			}
 
